@@ -1,226 +1,811 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 
-class ProductDetailScreen extends ConsumerWidget {
+class ProductDetailScreen extends StatefulWidget {
   final String productId;
 
   const ProductDetailScreen({super.key, required this.productId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text("Détails Produit",
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
-          onPressed: () => context.pop(),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined, color: Color(0xFF2A85FF)),
-            onPressed: () => context.push('/edit-product/$productId'),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildProductHeader(),
-            const SizedBox(height: 16),
-            _buildStockStatusCard(),
-            const SizedBox(height: 16),
-            _buildPerformanceStats(),
-            const SizedBox(height: 16),
-            _buildRecentMovements(context),
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildBottomActions(context),
-    );
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  bool _isLoading = true;
+  String? _error;
+  Map<String, dynamic>? _product;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchProduct();
   }
 
-  // 1. Image et Informations de base
-  Widget _buildProductHeader() {
-    return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          Container(
-            height: 150,
-            width: 150,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade50,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Icon(Icons.image_outlined, size: 60, color: Colors.grey),
-          ),
-          const SizedBox(height: 16),
-          const Text("Clavier Mécanique RGB",
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          const Text("Catégorie: Gaming",
-              style: TextStyle(color: Colors.grey, fontSize: 14)),
-          const SizedBox(height: 8),
-          const Text("45.000 FCFA",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF2A85FF))),
-        ],
-      ),
-    );
+  Future<void> _fetchProduct() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final url = Uri.parse(
+        'http://10.0.2.2/stockflow/product_detail.php?id=${widget.productId}',
+      );
+
+      final response = await http.get(url);
+      final data = jsonDecode(response.body);
+
+      if (data['ok'] == true) {
+        setState(() {
+          _product = data['product'];
+        });
+      } else {
+        setState(() {
+          _error = data['message'] ?? 'Produit introuvable';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _error = 'Erreur de connexion au serveur';
+      });
+    } finally {
+      setState(() => _isLoading = false);
+    }
   }
 
-  // 2. État du Stock (Visuel)
-  Widget _buildStockStatusCard() {
-    int currentStock = 3;
-    int minStock = 10;
-    bool isLow = currentStock <= minStock;
+  // ================= LOGIQUE D'ÉDITION ET SUPPRESSION =================
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isLow ? Colors.red.shade100 : Colors.grey.shade100),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text("Niveau de stock", style: TextStyle(fontWeight: FontWeight.bold)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isLow ? Colors.red.shade50 : Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  isLow ? "ALERTE" : "OPTIMAL",
-                  style: TextStyle(color: isLow ? Colors.red : Colors.green, fontSize: 10, fontWeight: FontWeight.bold),
+  Future<void> _deleteProduct() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) =>
+          AlertDialog(
+            title: const Text("Confirmer la suppression"),
+            content: const Text(
+                "Êtes-vous sûr de vouloir supprimer ce produit ? Cette action est irréversible."),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text("Annuler"),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text(
+                  "Supprimer",
+                  style: TextStyle(color: Colors.red),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          LinearProgressIndicator(
-            value: currentStock / 20, // Exemple: basé sur un max de 20
-            backgroundColor: Colors.grey.shade100,
-            color: isLow ? Colors.red : Colors.green,
-            minHeight: 8,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text("Actuel: $currentStock unités", style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text("Seuil: $minStock unités", style: const TextStyle(color: Colors.grey)),
-            ],
-          ),
-        ],
-      ),
     );
+
+    if (confirmed == true) {
+      try {
+        final url = Uri.parse(
+          'http://10.0.2.2/stockflow/delete_product.php?id=${widget.productId}',
+        );
+
+        final response = await http.delete(url);
+        final data = jsonDecode(response.body);
+
+        if (data['ok'] == true) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text("Produit supprimé avec succès"),
+                backgroundColor: Colors.green,
+              ),
+            );
+            context.pop(true); // Retour avec succès
+          }
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                    data['message'] ?? 'Erreur lors de la suppression'),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Erreur de connexion"),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
   }
 
-  // 3. Statistiques de performance
-  Widget _buildPerformanceStats() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          _statSmallCard("Vendus (Mois)", "24", Icons.trending_up, Colors.orange),
-          const SizedBox(width: 12),
-          _statSmallCard("Revenus", "1.08M F", Icons.account_balance_wallet_outlined, Colors.purple),
-        ],
-      ),
+  Future<void> _editProduct() async {
+    final result = await context.push(
+      '/edit-product/${widget.productId}',
     );
+
+    if (result == true) {
+      await _fetchProduct();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Produit mis à jour avec succès"),
+            backgroundColor: Color(0xFF6FCF97),
+          ),
+        );
+      }
+    }
   }
 
-  Widget _statSmallCard(String label, String value, IconData icon, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+
+
+
+  // ================= UI =================
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(height: 12),
-            Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text(label, style: const TextStyle(color: Colors.grey, fontSize: 11)),
+            _buildAppBar(),
+            Expanded(
+              child: _buildContent(),
+            ),
           ],
         ),
       ),
     );
   }
 
-  // 4. Derniers Mouvements
-  Widget _buildRecentMovements(BuildContext context) {
+  Widget _buildAppBar() {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text("DERNIERS MOUVEMENTS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey)),
-              TextButton(onPressed: () => context.push('/movements'), child: const Text("Voir tout")),
-            ],
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
-          _movementItem("Vente CMD-880", "-2", "Hier", Colors.red),
-          const Divider(),
-          _movementItem("Réapprovisionnement", "+15", "15 Déc.", Colors.green),
         ],
       ),
-    );
-  }
-
-  Widget _movementItem(String title, String qty, String date, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
-              Text(date, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            ],
+          GestureDetector(
+            onTap: () => context.go('/products'),
+            // ✅ CORRECTION ICI : Aller directement à la liste
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F4F4),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 18,
+                color: Color(0xFF1A1D1F),
+              ),
+            ),
           ),
-          Text(qty, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              "Détails du produit",
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF1A1D1F),
+                letterSpacing: -0.5,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (_product != null) ..._buildAppBarActions(),
         ],
       ),
     );
   }
 
-  // 5. Actions rapides en bas
-  Widget _buildBottomActions(BuildContext context) {
+  List<Widget> _buildAppBarActions() {
+    return [
+      // Icône Édition
+      Container(
+        margin: const EdgeInsets.only(right: 8),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFF2A85FF).withOpacity(0.1),
+        ),
+        child: IconButton(
+          onPressed: _editProduct,
+          icon: const Icon(
+            Icons.edit_rounded,
+            size: 20,
+            color: Color(0xFF2A85FF),
+          ),
+        ),
+      ),
+
+      // Icône Suppression (rouge)
+      Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFEB5757).withOpacity(0.1),
+        ),
+        child: IconButton(
+          onPressed: _deleteProduct,
+          icon: const Icon(
+            Icons.delete_outline_rounded,
+            size: 20,
+            color: Color(0xFFEB5757),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildContent() {
+    if (_isLoading) {
+      return _buildLoadingState();
+    }
+
+    if (_error != null) {
+      return _buildErrorState();
+    }
+
+    return RefreshIndicator.adaptive(
+      onRefresh: _fetchProduct,
+      color: const Color(0xFF2A85FF),
+      backgroundColor: Colors.white,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildProductImage(),
+            _buildProductDetails(),
+            _buildActionButtons(),
+            _buildProductInfo(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Container(
+          height: 220,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F4F4),
+            borderRadius: BorderRadius.circular(20),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Container(
+          height: 24,
+          width: 200,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F4F4),
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          height: 20,
+          width: 120,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4F4F4),
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFF4F4F4),
+              ),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                size: 48,
+                color: Color(0xFFEB5757),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              _error!,
+              style: const TextStyle(
+                fontSize: 16,
+                color: Color(0xFF1A1D1F),
+                fontWeight: FontWeight.w500,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _fetchProduct,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2A85FF),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 14,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                elevation: 0,
+              ),
+              child: const Text("Réessayer"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductImage() {
+    final product = _product!;
+    final String? imageUrl = product['image_url'];
+
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))]),
-      child: SafeArea(
-        child: ElevatedButton.icon(
-          onPressed: () => context.push('/add-movement'),
-          icon: const Icon(Icons.add_business_outlined, color: Colors.white),
-          label: const Text("AJOUTER DU STOCK", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2A85FF),
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      height: 280,
+      margin: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFD),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: imageUrl != null && imageUrl.isNotEmpty
+            ? Image.network(
+          imageUrl,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return Center(
+              child: CircularProgressIndicator(
+                value: loadingProgress.expectedTotalBytes != null
+                    ? loadingProgress.cumulativeBytesLoaded /
+                    loadingProgress.expectedTotalBytes!
+                    : null,
+                color: const Color(0xFF2A85FF),
+              ),
+            );
+          },
+          errorBuilder: (context, error, stackTrace) {
+            return Container(
+              color: const Color(0xFFF4F4F4),
+              child: const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.inventory_2_outlined,
+                    size: 64,
+                    color: Color(0xFF9A9FA5),
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    "Image non disponible",
+                    style: TextStyle(
+                      color: Color(0xFF6F767E),
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        )
+            : Container(
+          color: const Color(0xFFF4F4F4),
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.inventory_2_outlined,
+                size: 64,
+                color: Color(0xFF9A9FA5),
+              ),
+              SizedBox(height: 12),
+              Text(
+                "Aucune image",
+                style: TextStyle(
+                  color: Color(0xFF6F767E),
+                  fontSize: 14,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-}
+
+  Widget _buildProductDetails() {
+    final product = _product!;
+    final int stock = product['quantity'] ?? 0;
+    final bool lowStock = stock <= 5 && stock > 0;
+    final bool outOfStock = stock == 0;
+    final double price = double.tryParse(product['price']?.toString() ?? '0') ??
+        0.0;
+    final String category = product['category_name'] ?? "—";
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Nom du produit
+          Text(
+            product['name'],
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1A1D1F),
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Catégorie
+          Row(
+            children: [
+              Icon(
+                Icons.category_outlined,
+                size: 16,
+                color: const Color(0xFF6F767E).withOpacity(0.7),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                category,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: const Color(0xFF6F767E),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+
+          // Prix et stock
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // Prix
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Prix",
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: const Color(0xFF6F767E),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    "${price.toStringAsFixed(0)} FCFA",
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF2A85FF),
+                    ),
+                  ),
+                ],
+              ),
+
+              // Stock
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    "Stock disponible",
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: const Color(0xFF6F767E),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: outOfStock
+                          ? const Color(0xFFEB5757).withOpacity(0.1)
+                          : lowStock
+                          ? const Color(0xFFF2994A).withOpacity(0.1)
+                          : const Color(0xFF6FCF97).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: outOfStock
+                            ? const Color(0xFFEB5757).withOpacity(0.3)
+                            : lowStock
+                            ? const Color(0xFFF2994A).withOpacity(0.3)
+                            : const Color(0xFF6FCF97).withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          outOfStock
+                              ? Icons.cancel_outlined
+                              : lowStock
+                              ? Icons.warning_amber_rounded
+                              : Icons.check_circle_outline,
+                          size: 16,
+                          color: outOfStock
+                              ? const Color(0xFFEB5757)
+                              : lowStock
+                              ? const Color(0xFFF2994A)
+                              : const Color(0xFF6FCF97),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          "$stock unités",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: outOfStock
+                                ? const Color(0xFFEB5757)
+                                : lowStock
+                                ? const Color(0xFFF2994A)
+                                : const Color(0xFF6FCF97),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButtons() {
+    final product = _product!;
+    final int stock = product['quantity'] ?? 0;
+    final bool outOfStock = stock == 0;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Column(
+        children: [
+          // Bouton mouvements de stock
+          Container(
+            width: double.infinity,
+            height: 56,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF2A85FF), Color(0xFF1C6EE6)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2A85FF).withOpacity(0.3),
+                  blurRadius: 15,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: () {
+                  context.push(
+                    '/stock-movements',
+                    extra: {
+                      'productId': widget.productId,
+                      'productName': product['name'],
+                    },
+                  );
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.swap_vert_rounded,
+                          size: 20,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text(
+                        "Voir les mouvements de stock",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductInfo() {
+    final product = _product!;
+    final String? sku = product['sku'];
+    final String? createdAt = product['created_at'];
+    final String? description = product['description'];
+
+    return Container(
+      margin: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFD),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // SKU
+          if (sku != null && sku.isNotEmpty) ...[
+            _buildInfoRow(
+              icon: Icons.qr_code_rounded,
+              label: "SKU",
+              value: sku,
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Date de création
+          if (createdAt != null && createdAt.isNotEmpty) ...[
+            _buildInfoRow(
+              icon: Icons.calendar_today_rounded,
+              label: "Date d'ajout",
+              value: createdAt,
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          // Description
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.description_outlined,
+                    size: 20,
+                    color: const Color(0xFF6F767E).withOpacity(0.7),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    "Description",
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: const Color(0xFF6F767E),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  (description
+                      ?.trim()
+                      .isNotEmpty ?? false)
+                      ? description!
+                      : "Aucune description fournie pour ce produit.",
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: const Color(0xFF1A1D1F),
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 20,
+          color: const Color(0xFF6F767E).withOpacity(0.7),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: const Color(0xFF6F767E),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1A1D1F),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+  }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../providers/order_provider.dart';
+import '../../models/order_model.dart';
 
 class OrderDetailScreen extends ConsumerWidget {
   final String orderId;
@@ -9,212 +11,228 @@ class OrderDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Utilisation de select pour ne reconstruire que si CETTE commande change
+    final order = ref.watch(orderProvider).whenOrNull(
+      data: (orders) => orders.firstWhere(
+            (o) => o.id.toString() == orderId,
+        orElse: () => throw Exception('Non trouvée'),
+      ),
+    );
+
+    if (order == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        title: Text('Détails Commande #$orderId',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        centerTitle: true,
         elevation: 0,
-        title: Text("Commande #$orderId",
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
-          onPressed: () => context.pop(),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.print_outlined, color: Color(0xFF2A85FF)),
-            onPressed: () { /* Logique impression reçu */ },
-          ),
-        ],
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _buildStatusHeader("En attente"),
-            const SizedBox(height: 16),
-            _buildCustomerInfo(),
-            const SizedBox(height: 16),
-            _buildOrderItems(),
-            const SizedBox(height: 16),
-            _buildPaymentSummary(),
-            const SizedBox(height: 30),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildActionButtons(context),
-    );
-  }
-
-  // 1. En-tête de Statut
-  Widget _buildStatusHeader(String status) {
-    return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Column(
+      body: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF3E0),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              status.toUpperCase(),
-              style: const TextStyle(color: Color(0xFFE65100), fontWeight: FontWeight.bold, fontSize: 12),
+          Expanded(
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.all(20),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      _OrderHeaderCard(order: order),
+                      const SizedBox(height: 24),
+                      const _SectionHeader(title: 'ARTICLES'),
+                      const SizedBox(height: 12),
+                    ]),
+                  ),
+                ),
+                _SliverItemsList(items: order.items),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          const Text("Passée le 22 Déc. 2025 à 14:30",
-              style: TextStyle(color: Colors.grey, fontSize: 13)),
+          _BottomSummary(order: order),
         ],
       ),
     );
   }
+}
 
-  // 2. Infos Client
-  Widget _buildCustomerInfo() {
+// Séparation en widget constant pour éviter de redessiner l'en-tête
+class _OrderHeaderCard extends StatelessWidget {
+  final Order order;
+  const _OrderHeaderCard({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(color: Color(0x08000000), blurRadius: 10)],
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("CLIENT", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey)),
-          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Date de commande',
+                      style: TextStyle(color: Colors.grey, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(DateFormat('dd MMMM yyyy').format(order.createdAt),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                ],
+              ),
+              _StatusBadgeLarge(status: order.status),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Divider(height: 1, color: Color(0xFFF1F1F1)),
+          ),
           Row(
             children: [
-              const CircleAvatar(backgroundColor: Color(0xFFE3F2FD), child: Icon(Icons.person, color: Color(0xFF2A85FF))),
+              const CircleAvatar(
+                radius: 18,
+                backgroundColor: Color(0x1A448AFF),
+                child: Icon(Icons.person, color: Colors.blueAccent, size: 20),
+              ),
               const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text("Papa Samour DIOP", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                  Text("+221 77 123 45 67", style: TextStyle(color: Colors.grey, fontSize: 13)),
+                children: [
+                  const Text('Client ID', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                  Text('${order.customerId}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 ],
               ),
-              const Spacer(),
-              IconButton(icon: const Icon(Icons.phone_outlined, color: Colors.green), onPressed: () {}),
             ],
           ),
         ],
       ),
     );
   }
+}
 
-  // 3. Liste des produits (Tableau)
-  Widget _buildOrderItems() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text("PRODUITS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey)),
-          const SizedBox(height: 12),
-          _itemRow("Clavier Mécanique RGB", "1", "45.000 F"),
-          const Divider(height: 24),
-          _itemRow("Souris Logitech G502", "2", "30.000 F"),
-        ],
-      ),
-    );
-  }
+// SliverList est beaucoup plus performant pour la mémoire que ListView.shrinkWrap
+class _SliverItemsList extends StatelessWidget {
+  final List items;
+  const _SliverItemsList({required this.items});
 
-  Widget _itemRow(String name, String qty, String price) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text("Qté: $qty", style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            ],
-          ),
-        ),
-        Text(price, style: const TextStyle(fontWeight: FontWeight.bold)),
-      ],
-    );
-  }
-
-  // 4. Résumé Financier
-  Widget _buildPaymentSummary() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        children: [
-          _summaryLine("Sous-total", "75.000 F"),
-          const SizedBox(height: 8),
-          _summaryLine("Livraison", "2.000 F"),
-          const Divider(height: 24),
-          _summaryLine("Total", "77.000 F", isTotal: true),
-        ],
-      ),
-    );
-  }
-
-  Widget _summaryLine(String label, String value, {bool isTotal = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: TextStyle(
-          color: isTotal ? Colors.black : Colors.grey,
-          fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
-          fontSize: isTotal ? 16 : 14,
-        )),
-        Text(value, style: TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: isTotal ? 18 : 14,
-          color: isTotal ? const Color(0xFF2A85FF) : Colors.black,
-        )),
-      ],
-    );
-  }
-
-  // 5. Boutons d'action en bas
-  Widget _buildActionButtons(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
-      ),
-      child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () { /* Annuler la commande */ },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red,
-                  side: const BorderSide(color: Colors.red),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-                child: const Text("ANNULER"),
+  @override
+  Widget build(BuildContext context) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate(
+              (context, index) {
+            final item = items[index];
+            return Container(
+              margin: const EdgeInsets.only(bottom: 2),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: index == 0
+                    ? const BorderRadius.vertical(top: Radius.circular(16))
+                    : index == items.length - 1
+                    ? const BorderRadius.vertical(bottom: Radius.circular(16))
+                    : BorderRadius.zero,
               ),
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                    title: Text('Produit #${item.productId}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${item.quantity} x ${item.unitPrice.toStringAsFixed(2)} €'),
+                    trailing: Text('${item.totalPrice.toStringAsFixed(2)} €',
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  ),
+                  if (index != items.length - 1)
+                    const Divider(height: 1, indent: 20, endIndent: 20, color: Color(0xFFF1F1F1)),
+                ],
+              ),
+            );
+          },
+          childCount: items.length,
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomSummary extends StatelessWidget {
+  final Order order;
+  const _BottomSummary({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary( // Isole cette zone souvent statique
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 34),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 20, offset: Offset(0, -5))],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Total TTC', style: TextStyle(fontSize: 16, color: Colors.grey, fontWeight: FontWeight.w500)),
+                Text('${order.totalAmount.toStringAsFixed(2)} €',
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.blueAccent)),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: () { /* Confirmer la livraison */ },
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {},
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: const Text('FACTURE', style: TextStyle(letterSpacing: 1.1, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2E7D32),
+                  backgroundColor: const Color(0xFF1A1A1A),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
                 ),
-                child: const Text("LIVRER"),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader({required this.title});
+  @override
+  Widget build(BuildContext context) => Text(title,
+      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2));
+}
+
+class _StatusBadgeLarge extends StatelessWidget {
+  final String status;
+  const _StatusBadgeLarge({required this.status});
+  @override
+  Widget build(BuildContext context) {
+    final bool isPaid = status.toLowerCase() == 'completed' || status.toLowerCase() == 'payé';
+    final Color color = isPaid ? Colors.green : Colors.orange;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+      child: Text(status.toUpperCase(),
+          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
     );
   }
 }

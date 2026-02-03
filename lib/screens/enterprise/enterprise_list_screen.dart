@@ -1,147 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../providers/enterprise_provider.dart';
 
 class EnterpriseListScreen extends ConsumerWidget {
   const EnterpriseListScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Dans un cas réel, vous écouteriez votre provider d'entreprises
-    // final enterprises = ref.watch(enterprisesProvider);
+    final enterpriseState = ref.watch(enterpriseProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FD),
+      backgroundColor: const Color(0xFFF8FAFD),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        title: const Text("Mes Entreprises", style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: true,
         elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Text(
-          "Mes Entreprises",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20, color: Colors.black),
-          onPressed: () => context.pop(),
-        ),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
       ),
-      body: Column(
-        children: [
-          _buildInfoBanner(),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: 3, // Exemple : 3 entreprises
-              separatorBuilder: (context, index) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                // Simulation de données
-                final names = ["Seydou's Shop", "Malick Electronics", "Dakar Fashion"];
-                final roles = ["Propriétaire", "Administrateur", "Gestionnaire"];
-
-                return _buildEnterpriseCard(
-                  context,
-                  name: names[index],
-                  role: roles[index],
-                  logo: names[index].substring(0, 1),
-                  isSelected: index == 0, // La première est active par défaut
-                );
-              },
-            ),
-          ),
-        ],
+      body: enterpriseState.when(
+        data: (list) => list.isEmpty
+            ? _buildEmptyState(context)
+            : ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          itemBuilder: (context, index) {
+            final ent = list[index];
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(12),
+                leading: Container(
+                  width: 50, height: 50,
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.business_rounded, color: Colors.blue),
+                ),
+                title: Text(ent.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(ent.email ?? "Aucun email"),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/enterprise-details/${ent.id}'),
+              ),
+            );
+          },
+        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text("Erreur : $e")),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF2A85FF),
         onPressed: () => context.push('/add-enterprise'),
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text("Ajouter une entreprise", style: TextStyle(color: Colors.white)),
+        label: const Text("Nouvelle Structure"),
+        icon: const Icon(Icons.add),
+        backgroundColor: const Color(0xFF1A1D1F),
       ),
     );
   }
 
-  Widget _buildInfoBanner() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      color: const Color(0xFFE3F2FD).withOpacity(0.5),
-      child: const Text(
-        "Sélectionnez une entreprise pour gérer son inventaire et ses ventes.",
-        style: TextStyle(color: Color(0xFF1976D2), fontSize: 13),
-      ),
-    );
-  }
-
-  Widget _buildEnterpriseCard(
-      BuildContext context, {
-        required String name,
-        required String role,
-        required String logo,
-        required bool isSelected,
-      }) {
-    return InkWell(
-      onTap: () {
-        // 1. Logique pour changer l'entreprise active via Riverpod
-        // 2. Rediriger vers le dashboard
-        context.go('/');
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF2A85FF) : Colors.grey.shade100,
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 25,
-              backgroundColor: isSelected ? const Color(0xFF2A85FF) : Colors.grey.shade100,
-              child: Text(
-                logo,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : Colors.grey.shade700,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    role,
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            if (isSelected)
-              const Icon(Icons.check_circle, color: Color(0xFF2A85FF), size: 24)
-            else
-              IconButton(
-                icon: const Icon(Icons.edit_outlined, color: Colors.grey, size: 20),
-                onPressed: () => context.push('/edit-enterprise/123'),
-              ),
-          ],
-        ),
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.business_center_outlined, size: 80, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          const Text("Aucune entreprise enregistrée", style: TextStyle(color: Colors.grey)),
+        ],
       ),
     );
   }
