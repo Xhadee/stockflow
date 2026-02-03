@@ -1,176 +1,105 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
-import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../config/router.dart';
-import '../../utils/app_colors.dart';
-import '../../widgets/build_header.dart';
-import '../../widgets/dashboard_widgets/kpi_card.dart';
-import '../../widgets/dashboard_widgets/order_item.dart';
-import '../../widgets/dashboard_widgets/stock_alert_item.dart';
-import '../layout/layout.dart';
 
-
-// Fournisseur pour l'index du menu sélectionné
-final selectedMenuIndexProvider = StateProvider<int>((ref) => 0);
-
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // Fond blanc comme sur l'image 1
+      backgroundColor: const Color(0xFFF5F7F8),
+      appBar: AppBar(
+        title: const Text("StockFlow Overview", style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            buildHeader(
-                "Tableau de bord",
-                "Gerez le résumé de vos ventes"),
-
-            // KPI 1: Commandes
-            const KpiCard(
-              title: "Commandes du jour",
-              value: "24",
-              color: AppColors.kpiOrange,
-              icon: Icons.shopping_cart,
-              iconColor: AppColors.kpiOrangeIcon,
+            const Text(
+              "Tableau de bord",
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF18534F)),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // KPI 2: Revenus
-            const KpiCard(
-              title: "Revenues du jour",
-              value: "150350 FCFA",
-              color: AppColors.kpiGreen,
-              icon: Icons.attach_money,
-              iconColor: AppColors.kpiGreenIcon,
-            ),
-            const SizedBox(height: 16),
-
-            // KPI 3: Stock Faible
-            const KpiCard(
-              title: "Stock Faible",
-              value: "5",
-              color: AppColors.kpiRed,
-              icon: Icons.warning_amber_rounded,
-              iconColor: AppColors.kpiRedIcon,
-            ),
-            const SizedBox(height: 24),
-
-            // Section Alertes de Stock
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      children: [
-                        Icon(Icons.warning, color: AppColors.kpiRedIcon),
-                        SizedBox(width: 8),
-                        Text("Alertes de Stock", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
-                      ],
-                    ),
-                  ),
-                  const StockAlertItem(name: "Clavier Mecanique"),
-                  const StockAlertItem(name: "Clavier Mecanique"),
-                  const StockAlertItem(name: "Clavier Mecanique"),
-                  const Divider(),
-                  TextButton(
-                      onPressed: () => context.push('/movement-alerts'),
-                      child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              "Consulter tous les alertes",
-                              style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: Colors.black87),
-                            ),
-                            const Icon(Icons.chevron_right, color: Colors.black54),
-                          ],
-                        ),
-                      )),
-                ],
-              ),
+            // Grille des statistiques
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 15,
+              crossAxisSpacing: 15,
+              childAspectRatio: 1.2,
+              children: [
+                _buildStatCard("Produits", "125", Icons.inventory_2, Colors.blue),
+                _buildStatCard("Alertes", "08", Icons.warning_amber_rounded, Colors.orange),
+                _buildStatCard("Entrées", "45", Icons.arrow_downward, Colors.green),
+                _buildStatCard("Sorties", "12", Icons.arrow_upward, Colors.red),
+              ],
             ),
 
-            const SizedBox(height: 24),
-
-            // Section Commandes Récentes
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.all(16.0),
-                    child: Text("Commandes récentes", style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
-                  ),
-                  const OrderItem(
-                    id: "CMD-003",
-                    client: "Seydou Diallo",
-                    date: "21/12/2025",
-                    status: "En attente",
-                    statusColor: AppColors.statusPendingBg,
-                    statusTextColor: AppColors.statusPendingText,
-                  ),
-                  const OrderItem(
-                    id: "CMD-002",
-                    client: "Khady Ndiaye",
-                    date: "20/12/2025",
-                    status: "Confirmée",
-                    statusColor: AppColors.statusConfirmedBg,
-                    statusTextColor: AppColors.statusConfirmedText,
-                  ),
-                  const OrderItem(
-                    id: "CMD-001",
-                    client: "Lamine Thiam",
-                    date: "19/12/2025",
-                    status: "Livrée",
-                    statusColor: AppColors.statusDeliveredBg,
-                    statusTextColor: AppColors.statusDeliveredText,
-                  ),
-                  const Divider(),
-                  TextButton(
-                      onPressed: () => context.push('/orders'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              "Consulter les commandes",
-                              style: GoogleFonts.poppins(fontWeight: FontWeight.w600, color: Colors.black87),
-                            ),
-                            const Icon(Icons.chevron_right, color: Colors.black54),
-                          ],
-                        ),
-                      )),
-                ],
-              ),
-            ),
             const SizedBox(height: 30),
+
+            const Text(
+              "Activités Récentes",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 15),
+
+            // Liste factice des mouvements
+            _buildActivityItem("Sucre 1kg", "Entrée de stock", "+ 50", Colors.green),
+            _buildActivityItem("Huile 1L", "Vente client", "- 05", Colors.red),
+            _buildActivityItem("Riz 5kg", "Entrée de stock", "+ 20", Colors.green),
           ],
         ),
       ),
     );
   }
+
+  // Widget pour les cartes de stats
+  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 5)),
+        ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircleAvatar(
+            backgroundColor: color.withOpacity(0.1),
+            child: Icon(icon, color: color),
+          ),
+          const SizedBox(height: 10),
+          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          Text(title, style: TextStyle(color: Colors.grey[600], fontSize: 14)),
+        ],
+      ),
+    );
+  }
+
+  // Widget pour la liste d'activités
+  Widget _buildActivityItem(String name, String type, String qty, Color color) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(backgroundColor: color.withOpacity(0.1), child: Icon(Icons.history, color: color)),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(type),
+        trailing: Text(qty, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
+      ),
+    );
+  }
 }
-
-
-
-
-

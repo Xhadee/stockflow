@@ -1,9 +1,23 @@
 class UserModel {
   final String id;
-  final String name;
+  final String displayName;
   final String email;
-  final String password;
-  final String avatar;
+  final String? photoUrl;
 
-  UserModel({required this.id, required this.name, required this.email, required this.password, required this.avatar});
+  UserModel({
+    required this.id,
+    required this.displayName,
+    required this.email,
+    this.photoUrl
+  });
+
+  // Pour transformer l'utilisateur Firebase en notre modèle local
+  factory UserModel.fromFirebase(dynamic user) {
+    return UserModel(
+      id: user.uid,
+      displayName: user.displayName ?? "Utilisateur",
+      email: user.email ?? "",
+      photoUrl: user.photoURL,
+    );
+  }
 }

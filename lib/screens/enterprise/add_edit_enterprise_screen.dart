@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../providers/enterprise_provider.dart';
+import '../../models/enterprise_model.dart';
 
 class AddEditEnterpriseScreen extends ConsumerStatefulWidget {
-  final String? enterpriseId; // null = Création, sinon = Edition
-
+  final String? enterpriseId; // Si null => Ajout, sinon => Edition
   const AddEditEnterpriseScreen({super.key, this.enterpriseId});
 
   @override
@@ -13,173 +14,81 @@ class AddEditEnterpriseScreen extends ConsumerStatefulWidget {
 
 class _AddEditEnterpriseScreenState extends ConsumerState<AddEditEnterpriseScreen> {
   final _formKey = GlobalKey<FormState>();
-
-  late TextEditingController _nameController;
-  late TextEditingController _addressController;
-  late TextEditingController _phoneController;
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _addrCtrl = TextEditingController();
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-    _addressController = TextEditingController();
-    _phoneController = TextEditingController();
-
-    // Si on est en mode édition, on chargerait les données ici
-    // if (widget.enterpriseId != null) { ... }
+    if (widget.enterpriseId != null) _loadExistingData();
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _addressController.dispose();
-    _phoneController.dispose();
-    super.dispose();
+  void _loadExistingData() {
+    final list = ref.read(enterpriseProvider).value ?? [];
+    final ent = list.firstWhere((e) => e.id.toString() == widget.enterpriseId);
+    _nameCtrl.text = ent.name;
+    _phoneCtrl.text = ent.phone ?? '';
+    _emailCtrl.text = ent.email ?? '';
+    _addrCtrl.text = ent.address ?? '';
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEditing = widget.enterpriseId != null;
-
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          isEditing ? "Modifier l'entreprise" : "Nouvelle entreprise",
-          style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.black),
-          onPressed: () => context.go('/dashboard'),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // --- SELECTION DU LOGO (Placeholder) ---
-              Center(
-                child: Stack(
-                  children: [
-                    CircleAvatar(
-                      radius: 50,
-                      backgroundColor: Colors.grey.shade100,
-                      child: const Icon(Icons.storefront, size: 40, color: Colors.grey),
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(color: Color(0xFF2A85FF), shape: BoxShape.circle),
-                        child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
-                      ),
-                    ),
-                  ],
-                ),
+      appBar: AppBar(title: Text(widget.enterpriseId == null ? "Nouvelle Entreprise" : "Modifier Infos")),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            _buildInput("Nom de l'entreprise *", _nameCtrl, Icons.business, true),
+            const SizedBox(height: 16),
+            _buildInput("Téléphone", _phoneCtrl, Icons.phone, false),
+            const SizedBox(height: 16),
+            _buildInput("Email", _emailCtrl, Icons.email, false),
+            const SizedBox(height: 16),
+            _buildInput("Adresse", _addrCtrl, Icons.map, false, maxLines: 3),
+            const SizedBox(height: 40),
+            ElevatedButton(
+              onPressed: _isLoading ? null : _save,
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.all(16),
+                backgroundColor: const Color(0xFF2A85FF),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              const SizedBox(height: 40),
-
-              _buildFieldLabel("Nom de l'entreprise"),
-              const SizedBox(height: 8),
-              _buildTextField(
-                controller: _nameController,
-                hint: "Ex: Ma Super Boutique",
-                icon: Icons.business,
-                validator: (v) => v!.isEmpty ? "Le nom est requis" : null,
-              ),
-
-              const SizedBox(height: 24),
-
-              _buildFieldLabel("Numéro de téléphone"),
-              const SizedBox(height: 8),
-              _buildTextField(
-                controller: _phoneController,
-                hint: "Ex: +221 77 000 00 00",
-                icon: Icons.phone,
-                keyboardType: TextInputType.phone,
-              ),
-
-              const SizedBox(height: 24),
-
-              _buildFieldLabel("Adresse physique"),
-              const SizedBox(height: 8),
-              _buildTextField(
-                controller: _addressController,
-                hint: "Dakar, Plateau...",
-                icon: Icons.location_on,
-                maxLines: 2,
-              ),
-
-              const SizedBox(height: 48),
-
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: _saveEnterprise,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2A85FF),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    isEditing ? "METTRE À JOUR" : "CRÉER L'ENTREPRISE",
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                ),
-              ),
-            ],
-          ),
+              child: _isLoading
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : const Text("ENREGISTRER", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildFieldLabel(String label) {
-    return Text(
-      label,
-      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black87),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hint,
-    required IconData icon,
-    TextInputType keyboardType = TextInputType.text,
-    int maxLines = 1,
-    String? Function(String?)? validator,
-  }) {
+  Widget _buildInput(String label, TextEditingController ctrl, IconData icon, bool required, {int maxLines = 1}) {
     return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
+      controller: ctrl,
       maxLines: maxLines,
-      validator: validator,
+      validator: required ? (v) => v!.isEmpty ? "Obligatoire" : null : null,
       decoration: InputDecoration(
-        hintText: hint,
-        prefixIcon: Icon(icon, size: 20, color: Colors.grey),
-        filled: true,
-        fillColor: Colors.grey.shade50,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade200),
-        ),
+        labelText: label,
+        prefixIcon: Icon(icon),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
-  void _saveEnterprise() {
-    if (_formKey.currentState!.validate()) {
-      // Logique Riverpod : ref.read(enterprisesProvider.notifier).add(...)
-      context.pop();
-    }
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
+
+    // Logique d'envoi vers le provider
+    // ... appel ref.read(enterpriseProvider.notifier).updateInfo(...)
+
+    context.pop();
   }
 }

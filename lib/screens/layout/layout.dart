@@ -1,112 +1,136 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:stockflow/providers/user_provider.dart';
-
-import '../../providers/entreprises_provider.dart';
+import 'package:go_router/go_router.dart';
+import '../../providers/enterprise_provider.dart';
+import '../../providers/user_provider.dart';
 import '../../utils/app_colors.dart';
-import '../dashboard/dashboard_screen.dart';
 import 'custom_sidebar.dart';
 
-// -----------------------------------------------------------------------------
-// 6. DRAWER (MENU LATÉRAL)
-// -----------------------------------------------------------------------------
 class Layout extends ConsumerWidget {
   final Widget child;
   const Layout({super.key, required this.child});
 
+  // Détermine l'onglet actif en fonction de l'URL actuelle
   int _calculateSelectedIndex(BuildContext context) {
     final String location = GoRouterState.of(context).uri.toString();
-    if (location.contains('/order')) return 1;
-    if (location.contains('/customer')) return 2;
-    if (location.contains('/product')) return 3;
-    return 0; // Accueil
+
+    if (location.startsWith('/orders')) return 1;
+    if (location.startsWith('/suppliers')) return 2;
+
+    // Regroupe tout ce qui concerne le stock sous l'onglet "Inventaire" (index 3)
+    if (location.startsWith('/products') ||
+        location.startsWith('/movements') ||
+        location.startsWith('/stock-movements') ||
+        location.startsWith('/add-product') ||
+        location.startsWith('/movement-alerts')) {
+      return 3;
+    }
+
+    return 0; // Dashboard par défaut
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selectedEnterprise = ref.watch(selectedEnterpriseProvider);
-
+    final enterpriseState = ref.watch(enterpriseProvider);
     final selectedUser = ref.watch(selectedUserProvider);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      // --- SIDEBAR (DRAWER) ---
-      drawer: const CustomSidebar(),
+    // Sécurisation de la lettre de l'avatar
+    final String avatarLetter = (selectedUser?.displayName != null && selectedUser!.displayName.isNotEmpty)
+        ? selectedUser.displayName[0].toUpperCase()
+        : "?";
 
-      // --- EN-TÊTE AVEC BORDURE FLOUE ---
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFD),
+      drawer: const CustomSidebar(),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        // Effet de bordure basse floue via un PreferredSize
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1.0),
-          child: Container(
-            decoration: BoxDecoration(
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Divider(height: 1, color: Colors.grey.shade100),
-          ),
-        ),
-        title: GestureDetector(
-          onTap: () => Scaffold.of(context).openDrawer(), // Ouvre la sidebar en cliquant sur le nom
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(selectedEnterprise.name,
-                    style: const TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.bold)),
-              ],
+        iconTheme: const IconThemeData(color: Colors.black87),
+        title: enterpriseState.when(
+          data: (list) => Text(
+            list.isNotEmpty ? list.first.name : "StockFlow",
+            style: const TextStyle(
+              color: Color(0xFF1A1D1F),
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              letterSpacing: -0.5,
             ),
           ),
+          loading: () => const SizedBox(
+            height: 20,
+            width: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          error: (_, __) => const Text("StockFlow", style: TextStyle(color: Colors.black87)),
         ),
         actions: [
-          IconButton(icon: const Icon(Icons.notifications_none, color: Colors.grey),
-              onPressed: () {
-                context.push('/movement-alerts');
-              }
+          IconButton(
+            icon: const Icon(Icons.notifications_none_rounded, color: Color(0xFF6F767E)),
+            onPressed: () => context.push('/movement-alerts'),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 16.0),
-            child: TextButton(
-                onPressed: () { context.push('/profile-setting'); },
-                child: CircleAvatar(
-                  backgroundColor: AppColors.primary,
-                  child: Text(selectedUser.name.substring(0, 1).toUpperCase() ?? "?", style: const TextStyle(color: Colors.white)),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: () => context.push('/profile-setting'),
+            child: Padding(
+              padding: const EdgeInsets.only(right: 16.0),
+              child: CircleAvatar(
+                radius: 16,
+                backgroundColor: AppColors.primary,
+                child: Text(
+                  avatarLetter,
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
-            )
+              ),
+            ),
           )
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1.0),
+          child: Divider(height: 1, color: Colors.grey.withOpacity(0.1)),
+        ),
       ),
-
       body: child,
-
-      // --- BOTTOM BAR (4 items maintenant) ---
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _calculateSelectedIndex(context),
-        onTap: (index) {
-          final paths = ['/dashboard', '/orders', '/customers', '/products'];
-          context.go(paths[index]);
-        },
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: Colors.grey.shade400,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.grid_view_rounded), label: 'Dashboard'),
-          BottomNavigationBarItem(icon: Icon(Icons.shopping_bag_outlined), label: 'Commandes'),
-          BottomNavigationBarItem(icon: Icon(Icons.people_outline), label: 'Clients'),
-          BottomNavigationBarItem(icon: Icon(Icons.inventory_2_outlined), label: 'Inventaire'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, -2)),
+          ],
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _calculateSelectedIndex(context),
+          onTap: (index) {
+            // Navigation vers les racines de chaque section
+            final paths = ['/dashboard', '/orders', '/suppliers', '/products'];
+            context.go(paths[index]);
+          },
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: Colors.white,
+          selectedItemColor: AppColors.primary,
+          unselectedItemColor: const Color(0xFF9A9FA5),
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          elevation: 0,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.grid_view_rounded)),
+              label: 'Accueil',
+            ),
+            BottomNavigationBarItem(
+              icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.shopping_bag_outlined)),
+              label: 'Ventes',
+            ),
+            BottomNavigationBarItem(
+              icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.local_shipping_outlined)),
+              label: 'Fournisseurs',
+            ),
+            BottomNavigationBarItem(
+              icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.inventory_2_outlined)),
+              label: 'Inventaire',
+            ),
+          ],
+        ),
       ),
     );
   }
