@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "902446403130",
+    "project_id": "stockflowipsl",
+    "storage_bucket": "stockflowipsl.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:902446403130:android:b703f61b8721cd62f06f03",
+        "android_client_info": {
+          "package_name": "com.example.stockflow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBPC1XjXa46V2WRKgk8CoMz_vusJtoZ9ds"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
