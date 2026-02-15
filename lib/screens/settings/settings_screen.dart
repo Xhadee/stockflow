@@ -213,7 +213,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "admin@stockflow.com",
+                  "khady@gmail.com",
                   style: TextStyle(
                     fontSize: 14,
                     color: AppColors.textGrey,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../models/user_model.dart';
 import '../../providers/enterprise_provider.dart';
+
 import '../../providers/user_provider.dart';
 import '../../utils/app_colors.dart';
 import 'custom_sidebar.dart';
@@ -17,7 +19,6 @@ class Layout extends ConsumerWidget {
     if (location.startsWith('/orders')) return 1;
     if (location.startsWith('/suppliers')) return 2;
 
-    // Regroupe tout ce qui concerne le stock sous l'onglet "Inventaire" (index 3)
     if (location.startsWith('/products') ||
         location.startsWith('/movements') ||
         location.startsWith('/stock-movements') ||
@@ -29,15 +30,27 @@ class Layout extends ConsumerWidget {
     return 0; // Dashboard par défaut
   }
 
+  // ✅ Fonction pour extraire la première lettre de l'email
+  String _getAvatarLetter(UserModel? user) {
+    if (user == null) return "?";
+
+
+
+    // Sinon, utiliser la première lettre de l'email
+    if (user.email != null && user.email!.isNotEmpty) {
+      return user.email![0].toUpperCase();
+    }
+
+    return "?";
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enterpriseState = ref.watch(enterpriseProvider);
     final selectedUser = ref.watch(selectedUserProvider);
 
-    // Sécurisation de la lettre de l'avatar
-    final String avatarLetter = (selectedUser?.displayName != null && selectedUser!.displayName.isNotEmpty)
-        ? selectedUser.displayName[0].toUpperCase()
-        : "?";
+    // ✅ Utilisation de la fonction pour obtenir la lettre
+    final String avatarLetter = _getAvatarLetter(selectedUser);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFD),
@@ -80,7 +93,11 @@ class Layout extends ConsumerWidget {
                 backgroundColor: AppColors.primary,
                 child: Text(
                   avatarLetter,
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold
+                  ),
                 ),
               ),
             ),
@@ -95,13 +112,16 @@ class Layout extends ConsumerWidget {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, -2)),
+            BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, -2)
+            ),
           ],
         ),
         child: BottomNavigationBar(
           currentIndex: _calculateSelectedIndex(context),
           onTap: (index) {
-            // Navigation vers les racines de chaque section
             final paths = ['/dashboard', '/orders', '/suppliers', '/products'];
             context.go(paths[index]);
           },

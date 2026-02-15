@@ -1,24 +1,41 @@
 class UserModel {
-  final String id;
-  final String displayName;
+  final String uid;
+  final String name;
   final String email;
-  final String? photoUrl;
+  final String role;
+  final String? phone;
+  final int? enterpriseId;
 
   UserModel({
-    required this.id,
-    required this.displayName,
+    required this.uid,
+    required this.name,
     required this.email,
-    this.photoUrl
+    required this.role,
+    this.phone,
+    this.enterpriseId,
   });
 
+  // --- 1. Pour Firebase (Déjà existant normalement) ---
   factory UserModel.fromFirebase(dynamic user) {
     return UserModel(
-      // uid est l'identifiant unique de Firebase
-      id: user.uid,
-      // Si le nom est nul (ex: inscription par email), on prend le début de l'email
-      displayName: user.displayName ?? user.email?.split('@')[0] ?? "Utilisateur",
+      uid: user.uid,
+      name: user.displayName ?? "Sans nom",
       email: user.email ?? "",
-      photoUrl: user.photoURL,
+      role: 'Vendeur', // Rôle par défaut si non spécifié
+    );
+  }
+
+  // --- 2. Pour MySQL (C'est ce qui manque !) ✅ ---
+  factory UserModel.fromMap(Map<String, dynamic> map) {
+    return UserModel(
+      uid: map['firebase_uid'] ?? '',
+      name: map['name'] ?? '',
+      email: map['email'] ?? '',
+      role: map['role'] ?? 'Vendeur',
+      phone: map['phone'],
+      enterpriseId: map['enterprise_id'] != null
+          ? int.parse(map['enterprise_id'].toString())
+          : null,
     );
   }
 }

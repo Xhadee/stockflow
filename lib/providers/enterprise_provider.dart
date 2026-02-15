@@ -9,39 +9,40 @@ final enterpriseProvider = AsyncNotifierProvider<EnterpriseNotifier, List<Enterp
 });
 
 class EnterpriseNotifier extends AsyncNotifier<List<EnterpriseModel>> {
+  // On instancie le service
   final _service = EnterpriseService();
 
   @override
   Future<List<EnterpriseModel>> build() async {
-    // Dans build, on utilise watch pour réagir aux changements de connexion
+    // On surveille l'utilisateur sélectionné (vient de user_provider.dart)
     final user = ref.watch(selectedUserProvider);
 
+    // Si pas d'utilisateur, liste vide
     if (user == null) {
-      print("DEBUG: Pas d'utilisateur connecté");
       return [];
     }
 
-    print("DEBUG: Utilisateur détecté (${user.id}), appel API...");
-
     try {
-      return await _service.fetchEnterprises(user.id);
+      // ✅ Utilisation de user.uid (cohérent avec UserModel)
+      return await _service.fetchEnterprises(user.uid);
     } catch (e) {
-      print("DEBUG: Erreur API: $e");
       rethrow;
     }
   }
 
+  /// Méthode pour rafraîchir manuellement la liste
   Future<void> refresh() async {
     final user = ref.read(selectedUserProvider);
     if (user == null) return;
 
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
-      // On utilise ! car on a vérifié que user n'est pas null juste au-dessus
-      return _service.fetchEnterprises(user!.id);
+      // ✅ Correction de .id en .uid ici aussi
+      return await _service.fetchEnterprises(user.uid);
     });
   }
 
+  /// Méthode pour ajouter une entreprise
   Future<void> addEnterprise(Map<String, String> fields, String? imagePath) async {
     final user = ref.read(selectedUserProvider);
 
@@ -52,16 +53,16 @@ class EnterpriseNotifier extends AsyncNotifier<List<EnterpriseModel>> {
 
     state = const AsyncValue.loading();
     try {
-      // On crée une copie des champs en ajoutant l'ID de l'utilisateur
+      // Préparation des champs avec l'UID de l'utilisateur
       final Map<String, String> finalFields = Map.from(fields);
 
-      // On utilise user!.id pour garantir à Dart que l'ID existe
-      finalFields['user_id'] = user!.id;
+      // ✅ Correction de .id en .uid
+      finalFields['user_id'] = user.uid;
 
       final success = await _service.createEnterprise(finalFields, imagePath);
 
       if (success) {
-        // Invalidate provoque un rebuild automatique via la méthode build()
+        // Invalidate provoque un rebuild automatique qui rappelle build()
         ref.invalidateSelf();
       } else {
         state = AsyncValue.error("Échec de la création", StackTrace.current);

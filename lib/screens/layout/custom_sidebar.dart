@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../providers/enterprise_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../models/user_model.dart';
+import '../../models/enterprise_model.dart'; // ✅ Ajout de l'import
 import '../../utils/app_colors.dart';
 
 class CustomSidebar extends ConsumerWidget {
@@ -36,8 +37,8 @@ class CustomSidebar extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     if (index < list.length) {
                       final ent = list[index];
-                      // Ici tu peux définir la logique pour l'entreprise "Active"
-                      bool isActive = index == 0; // Exemple: première entreprise active
+                      // Logique simple pour l'entreprise active
+                      bool isActive = index == 0;
                       return _buildEnterpriseTile(context, ent, isActive);
                     }
 
@@ -66,10 +67,7 @@ class CustomSidebar extends ConsumerWidget {
     );
   }
 
-  // components/layout/custom_sidebar.dart
-
   Widget _buildUserHeader(BuildContext context, UserModel? user) {
-    // ✅ CORRECTION : Gestion sécurisée de l'index
     final colors = [
       AppColors.primary,
       Colors.orange,
@@ -79,13 +77,10 @@ class CustomSidebar extends ConsumerWidget {
       Colors.pink,
     ];
 
-    // Calcul sécurisé de l'index
+    // ✅ CORRECTION : Utilisation de user.uid (au lieu de .id)
     int colorIndex = 0;
-    if (user?.id != null) {
-      // Utiliser la valeur absolue et modulo pour éviter les index négatifs
-      colorIndex = (user!.id.hashCode.abs() % colors.length);
-    } else {
-      colorIndex = 0; // Valeur par défaut
+    if (user?.uid != null) {
+      colorIndex = (user!.uid.hashCode.abs() % colors.length);
     }
     final color = colors[colorIndex];
 
@@ -96,17 +91,13 @@ class CustomSidebar extends ConsumerWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            color.withOpacity(0.1),
-            color.withOpacity(0.02),
-          ],
+          colors: [color.withOpacity(0.1), color.withOpacity(0.02)],
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: color.withOpacity(0.1)),
       ),
       child: Row(
         children: [
-          // Avatar avec icône de fille
           GestureDetector(
             onTap: () {
               context.pop();
@@ -123,59 +114,36 @@ class CustomSidebar extends ConsumerWidget {
                 ),
                 borderRadius: BorderRadius.circular(18),
                 boxShadow: [
-                  BoxShadow(
-                    color: color.withOpacity(0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
+                  BoxShadow(color: color.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
                 ],
               ),
               child: const Center(
-                child: Icon(
-                  Icons.face_6_rounded, // ✅ Icône de fille
-                  color: Colors.white,
-                  size: 30,
-                ),
+                child: Icon(Icons.face_6_rounded, color: Colors.white, size: 30),
               ),
             ),
           ),
           const SizedBox(width: 14),
-
-          // Infos utilisateur
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  user?.displayName ?? "Utilisateur",
+                  user?.name ?? "Utilisateur", // ✅ CORRECTION : .name au lieu de .displayName
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: AppColors.textDark,
-                    letterSpacing: -0.3,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppColors.textDark),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(
-                      Icons.email_outlined,
-                      size: 12,
-                      color: AppColors.textGrey.withOpacity(0.7),
-                    ),
+                    Icon(Icons.email_outlined, size: 12, color: AppColors.textGrey.withOpacity(0.7)),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         user?.email ?? "email@exemple.com",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppColors.textGrey,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: const TextStyle(color: AppColors.textGrey, fontSize: 11),
                       ),
                     ),
                   ],
@@ -183,34 +151,13 @@ class CustomSidebar extends ConsumerWidget {
               ],
             ),
           ),
-
-          // Indicateur de menu
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.02),
-                  blurRadius: 5,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.more_horiz_rounded,
-              size: 18,
-              color: AppColors.textGrey,
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildEnterpriseTile(BuildContext context, dynamic ent, bool isActive) {
-    // Couleur dynamique basée sur l'entreprise
+  // ✅ CORRECTION : Changement de dynamic ent vers EnterpriseModel ent
+  Widget _buildEnterpriseTile(BuildContext context, EnterpriseModel ent, bool isActive) {
     final colors = [
       AppColors.primary,
       Colors.orange,
@@ -219,88 +166,37 @@ class CustomSidebar extends ConsumerWidget {
       Colors.teal,
       Colors.pink,
     ];
-    final color = colors[ent.id.hashCode % colors.length];
+    // ✅ Utilisation de ent.id (qui est un int dans ton modèle Enterprise)
+    final color = colors[ent.id.hashCode.abs() % colors.length];
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isActive ? color.withOpacity(0.08) : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
-        border: isActive
-            ? Border.all(color: color.withOpacity(0.2))
-            : null,
+        border: isActive ? Border.all(color: color.withOpacity(0.2)) : null,
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        visualDensity: VisualDensity.compact,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         leading: Container(
           width: 42,
           height: 42,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isActive
-                  ? [color, color.withOpacity(0.7)]
-                  : [Colors.grey.shade100, Colors.grey.shade50],
+              colors: isActive ? [color, color.withOpacity(0.7)] : [Colors.grey.shade100, Colors.grey.shade50],
             ),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Center(
             child: Text(
               ent.name.isNotEmpty ? ent.name[0].toUpperCase() : "?",
-              style: TextStyle(
-                color: isActive ? Colors.white : Colors.grey.shade600,
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-              ),
+              style: TextStyle(color: isActive ? Colors.white : Colors.grey.shade600, fontWeight: FontWeight.bold),
             ),
           ),
         ),
-        title: Text(
-          ent.name,
-          style: TextStyle(
-            fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-            fontSize: 14,
-            color: isActive ? color : AppColors.textDark,
-            letterSpacing: -0.2,
-          ),
-        ),
-        subtitle: Text(
-          "Structure ${isActive ? 'active' : 'inactive'}",
-          style: TextStyle(
-            fontSize: 11,
-            color: isActive ? color.withOpacity(0.7) : AppColors.textGrey,
-          ),
-        ),
-        trailing: isActive
-            ? Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            Icons.check_circle_rounded,
-            size: 16,
-            color: color,
-          ),
-        )
-            : const Icon(
-          Icons.arrow_forward_ios_rounded,
-          size: 12,
-          color: Color(0xFFCCCCCC),
-        ),
+        title: Text(ent.name, style: TextStyle(fontWeight: isActive ? FontWeight.w800 : FontWeight.w600, fontSize: 14)),
         onTap: () {
-          // Fermer le drawer
-          Navigator.pop(context);
-          // Navigation avec un léger délai
-          Future.delayed(const Duration(milliseconds: 150), () {
-            if (context.mounted) {
-              context.push('/enterprise-details/${ent.id}');
-            }
-          });
+          context.pop();
+          context.push('/enterprise-details/${ent.id}');
         },
       ),
     );
@@ -312,53 +208,16 @@ class CustomSidebar extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.business_center_outlined,
-                  size: 14,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              const Text(
-                "MES ENTREPRISES",
-                style: TextStyle(
-                  color: Color(0xFF6F767E),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ],
-          ),
-          // Bouton d'ajout élégant
+          const Text("MES ENTREPRISES", style: TextStyle(color: Color(0xFF6F767E), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
           GestureDetector(
             onTap: () {
               context.pop();
-              Future.delayed(const Duration(milliseconds: 150), () {
-                if (context.mounted) {
-                  context.push('/add-enterprise');
-                }
-              });
+              context.push('/add-enterprise');
             },
             child: Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.add_rounded,
-                size: 18,
-                color: AppColors.primary,
-              ),
+              decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.add_rounded, size: 18, color: AppColors.primary),
             ),
           ),
         ],
@@ -367,52 +226,13 @@ class CustomSidebar extends ConsumerWidget {
   }
 
   Widget _buildSettingsLinks(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(
-            Icons.settings_outlined,
-            color: AppColors.textGrey,
-            size: 20,
-          ),
-        ),
-        title: const Text(
-          "Paramètres généraux",
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textDark,
-          ),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Icon(
-            Icons.arrow_forward_ios_rounded,
-            size: 12,
-            color: AppColors.textGrey,
-          ),
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        onTap: () {
-          context.pop();
-          Future.delayed(const Duration(milliseconds: 150), () {
-            if (context.mounted) {
-              context.push('/settings');
-            }
-          });
-        },
-      ),
+    return ListTile(
+      leading: const Icon(Icons.settings_outlined, color: AppColors.textGrey),
+      title: const Text("Paramètres généraux", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+      onTap: () {
+        context.pop();
+        context.push('/settings');
+      },
     );
   }
 
@@ -420,98 +240,29 @@ class CustomSidebar extends ConsumerWidget {
     return Container(
       margin: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.03),
+        color: Colors.red.withOpacity(0.05),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.red.withOpacity(0.1)),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.red.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(
-            Icons.logout_rounded,
-            color: Colors.redAccent,
-            size: 20,
-          ),
-        ),
-        title: const Text(
-          "Déconnexion",
-          style: TextStyle(
-            color: Colors.redAccent,
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
-          ),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: Colors.red.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Icon(
-            Icons.logout_rounded,
-            color: Colors.redAccent,
-            size: 14,
-          ),
-        ),
+        leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
+        title: const Text("Déconnexion", style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w700)),
         onTap: () async {
-          // Afficher un dialogue de confirmation
           final confirm = await showDialog<bool>(
             context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.logout_rounded, color: Colors.red, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Déconnexion',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ),
-              content: const Text(
-                'Voulez-vous vraiment vous déconnecter ?',
-                style: TextStyle(fontSize: 15),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
+            builder: (ctx) => AlertDialog(
+              title: const Text('Déconnexion'),
+              content: const Text('Voulez-vous vraiment vous déconnecter ?'),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Annuler'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text('Se déconnecter'),
-                ),
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+                TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer')),
               ],
             ),
           );
 
           if (confirm == true && context.mounted) {
-            // await ref.read(authControllerProvider.notifier).signOut();
-            if (context.mounted) {
-              context.go('/login');
-            }
+            // ✅ Utilisation correcte du contrôleur
+            await ref.read(authControllerProvider).signOut();
+            if (context.mounted) context.go('/login');
           }
         },
       ),
@@ -519,36 +270,6 @@ class CustomSidebar extends ConsumerWidget {
   }
 
   Widget _buildErrorState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.05),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.error_outline_rounded,
-                color: Colors.redAccent,
-                size: 32,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              "Erreur de chargement",
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textGrey,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return const Center(child: Text("Erreur de chargement", style: TextStyle(fontSize: 12, color: Colors.red)));
   }
 }

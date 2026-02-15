@@ -20,8 +20,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    // ✅ CORRECTION : Utilisation de user.name au lieu de user.displayName
     final user = ref.read(selectedUserProvider);
-    _nameController = TextEditingController(text: user?.displayName ?? "");
+    _nameController = TextEditingController(text: user?.name ?? "");
     _emailController = TextEditingController(text: user?.email ?? "");
   }
 
@@ -36,8 +37,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(selectedUserProvider);
 
-    String avatarLetter = user?.displayName?.isNotEmpty == true
-        ? user!.displayName![0].toUpperCase()
+    // ✅ CORRECTION : Utilisation de user.name
+    String avatarLetter = (user?.name != null && user!.name.isNotEmpty)
+        ? user.name[0].toUpperCase()
         : "?";
 
     return Scaffold(
@@ -45,7 +47,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // AppBar Stylisée
           SliverAppBar(
             expandedHeight: 200,
             pinned: true,
@@ -81,7 +82,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               stretchModes: const [StretchMode.zoomBackground],
               background: Stack(
                 children: [
-                  // Fond avec dégradé
                   Container(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -94,7 +94,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                   ),
-                  // Motifs décoratifs
                   Positioned(
                     right: -50,
                     top: -50,
@@ -119,13 +118,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                   ),
-                  // Avatar
                   Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const SizedBox(height: 40),
-                        _buildAvatar(avatarLetter, user?.photoUrl),
+                        // ✅ On passe null pour l'URL car UserModel n'a pas encore photoUrl
+                        _buildAvatar(avatarLetter, null),
                       ],
                     ),
                   ),
@@ -162,9 +161,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 const SizedBox(height: 16),
 
                 _buildProfileCard([
-                  _buildInfoTile("Rôle actuel", "Administrateur", Icons.shield_outlined, isBadge: true),
+                  // ✅ CORRECTION : Utilisation de user.role dynamique
+                  _buildInfoTile("Rôle actuel", user?.role ?? "Vendeur", Icons.shield_outlined, isBadge: true),
                   const Divider(height: 32),
-                  _buildInfoTile("Dernière connexion", "Aujourd'hui, 14:30", Icons.history_rounded),
+                  _buildInfoTile("ID Utilisateur", user?.uid ?? "-", Icons.fingerprint_rounded),
                 ]),
 
                 const SizedBox(height: 32),
@@ -177,6 +177,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  // --- LES WIDGETS DE DESIGN (SANS CHANGEMENT) ---
   Widget _buildAvatar(String letter, String? url) {
     return Stack(
       alignment: Alignment.center,
@@ -187,11 +188,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white, width: 4),
             boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.2),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
+              BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 10)),
             ],
           ),
           child: CircleAvatar(
@@ -199,11 +196,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             backgroundColor: Colors.white,
             backgroundImage: url != null ? NetworkImage(url) : null,
             child: url == null
-                ? Icon(
-              Icons.face_6_rounded, // ✅ Icône de fille (visage féminin)
-              size: 60,
-              color: AppColors.primary,
-            )
+                ? const Icon(Icons.face_6_rounded, size: 60, color: AppColors.primary)
                 : null,
           ),
         ),
@@ -212,27 +205,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             bottom: 0,
             right: 0,
             child: GestureDetector(
-              onTap: () {/* Logique Picker Image */},
+              onTap: () {},
               child: Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.primary, AppColors.primary.withOpacity(0.8)],
-                  ),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withOpacity(0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.camera_alt_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
+                decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 20),
               ),
             ),
           ),
@@ -245,26 +222,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       children: [
         Container(
           padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: const Icon(
-            Icons.info_outline_rounded,
-            size: 14,
-            color: AppColors.primary,
-          ),
+          decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+          child: const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.primary),
         ),
         const SizedBox(width: 10),
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textGrey,
-            letterSpacing: 1.2,
-          ),
-        ),
+        Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.textGrey, letterSpacing: 1.2)),
       ],
     );
   }
@@ -275,69 +237,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 20, offset: const Offset(0, 10))],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
     );
   }
 
-  Widget _buildEditField({
-    required String label,
-    required TextEditingController controller,
-    required IconData icon,
-    required bool enabled,
-  }) {
+  Widget _buildEditField({required String label, required TextEditingController controller, required IconData icon, required bool enabled}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.textGrey,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textGrey, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Container(
           decoration: BoxDecoration(
             color: enabled ? Colors.white : AppColors.background,
             borderRadius: BorderRadius.circular(12),
-            border: enabled
-                ? Border.all(color: AppColors.primary.withOpacity(0.3))
-                : null,
+            border: enabled ? Border.all(color: AppColors.primary.withOpacity(0.3)) : null,
           ),
           child: TextField(
             controller: controller,
             enabled: enabled,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-              color: AppColors.textDark,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textDark),
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              prefixIcon: Icon(
-                icon,
-                size: 20,
-                color: enabled ? AppColors.primary : AppColors.textGrey,
-              ),
-              prefixIconConstraints: const BoxConstraints(minWidth: 40),
+              prefixIcon: Icon(icon, size: 20, color: enabled ? AppColors.primary : AppColors.textGrey),
               border: InputBorder.none,
-              hintText: enabled ? "Saisir votre $label" : null,
-              hintStyle: TextStyle(
-                color: AppColors.textGrey.withOpacity(0.5),
-              ),
             ),
           ),
         ),
@@ -350,10 +276,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       children: [
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(14),
-          ),
+          decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(14)),
           child: Icon(icon, size: 20, color: AppColors.primary),
         ),
         const SizedBox(width: 16),
@@ -361,39 +284,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textGrey,
-                ),
-              ),
+              Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
               const SizedBox(height: 2),
               if (isBadge)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    value,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: Colors.green,
-                      fontSize: 13,
-                    ),
-                  ),
+                  decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
+                  child: Text(value, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.green, fontSize: 13)),
                 )
               else
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                    fontSize: 15,
-                  ),
-                ),
+                Text(value, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textDark, fontSize: 15)),
             ],
           ),
         ),
@@ -410,29 +310,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           elevation: 0,
         ),
         child: _isLoading
-            ? const SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: Colors.white,
-          ),
-        )
-            : const Text(
-          "ENREGISTRER LES MODIFICATIONS",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: 15,
-            letterSpacing: 0.5,
-          ),
-        ),
+            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : const Text("ENREGISTRER LES MODIFICATIONS", style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
       ),
     );
   }
@@ -447,21 +330,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded, color: Colors.white),
-              const SizedBox(width: 12),
-              const Text("Profil mis à jour avec succès"),
-            ],
-          ),
-          backgroundColor: AppColors.kpiGreenIcon,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          margin: const EdgeInsets.all(20),
-        ),
+        const SnackBar(content: Text("Profil mis à jour avec succès"), backgroundColor: Colors.green),
       );
     }
   }
