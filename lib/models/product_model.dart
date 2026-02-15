@@ -2,10 +2,14 @@ class ProductModel {
   final String id;
   final String name;
   final double price;
-  final int quantity; // Stock actuel
-  final String sku; // Code de référence unique
+  final int quantity;
+  final String sku;
   final String? description;
-  final String? imageUrl; // Pour les futures évolutions
+  final String? imageUrl;
+  final int? categoryId; // Nouveau
+  final int? supplierId; // Nouveau
+  final String? categoryName; // Optionnel (pour l'affichage via Jointure SQL)
+  final String? supplierName; // Optionnel (pour l'affichage via Jointure SQL)
 
   ProductModel({
     required this.id,
@@ -15,9 +19,12 @@ class ProductModel {
     required this.sku,
     this.description,
     this.imageUrl,
+    this.categoryId,
+    this.supplierId,
+    this.categoryName,
+    this.supplierName,
   });
 
-  // Méthode simple pour la conversion en map si vous travaillez avec JSON/Firebase
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -26,24 +33,28 @@ class ProductModel {
       'quantity': quantity,
       'sku': sku,
       'description': description,
-      'imageUrl': imageUrl,
+      'image_url': imageUrl, // On utilise les noms snake_case du SQL
+      'category_id': categoryId,
+      'supplier_id': supplierId,
     };
   }
 
-  // Méthode pour créer un objet Product à partir d'une Map
   factory ProductModel.fromMap(Map<String, dynamic> map) {
     return ProductModel(
       id: map['id'] ?? '',
       name: map['name'] ?? 'Produit Inconnu',
       price: (map['price'] as num?)?.toDouble() ?? 0.0,
       quantity: map['quantity'] as int? ?? 0,
-      sku: map['sku'] ?? 'SKU-000',
+      sku: map['sku'] ?? '',
       description: map['description'],
-      imageUrl: map['imageUrl'],
+      imageUrl: map['image_url'], // Correction du nom de clé
+      categoryId: map['category_id'] != null ? int.parse(map['category_id'].toString()) : null,
+      supplierId: map['supplier_id'] != null ? int.parse(map['supplier_id'].toString()) : null,
+      categoryName: map['category_name'], // Récupéré via jointure SQL
+      supplierName: map['supplier_name'], // Récupéré via jointure SQL
     );
   }
 
-  // Ajout de la fonction copyWith pour faciliter les mises à jour (utile dans l'écran d'édition)
   ProductModel copyWith({
     String? id,
     String? name,
@@ -52,6 +63,10 @@ class ProductModel {
     String? sku,
     String? description,
     String? imageUrl,
+    int? categoryId,
+    int? supplierId,
+    String? categoryName,
+    String? supplierName,
   }) {
     return ProductModel(
       id: id ?? this.id,
@@ -61,6 +76,10 @@ class ProductModel {
       sku: sku ?? this.sku,
       description: description ?? this.description,
       imageUrl: imageUrl ?? this.imageUrl,
+      categoryId: categoryId ?? this.categoryId,
+      supplierId: supplierId ?? this.supplierId,
+      categoryName: categoryName ?? this.categoryName,
+      supplierName: supplierName ?? this.supplierName,
     );
   }
 }

@@ -1,4 +1,4 @@
-class Enterprise {
+class EnterpriseModel {
   final int id;
   final String name;
   final String? phone;
@@ -7,7 +7,7 @@ class Enterprise {
   final String? logoUrl;
   final DateTime createdAt;
 
-  Enterprise({
+  EnterpriseModel({
     required this.id,
     required this.name,
     this.phone,
@@ -17,22 +17,18 @@ class Enterprise {
     required this.createdAt,
   });
 
-  // Transformation JSON -> Objet (Mémoire optimisée)
-  factory Enterprise.fromJson(Map<String, dynamic> json) {
-    return Enterprise(
-      id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
-      name: json['name'] ?? '',
+  factory EnterpriseModel.fromJson(Map<String, dynamic> json) {
+    return EnterpriseModel(
+      id: int.parse(json['id'].toString()),
+      name: json['name'].toString(),
       phone: json['phone'],
       email: json['email'],
       address: json['address'],
       logoUrl: json['logo_url'],
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'])
-          : DateTime.now(),
+      createdAt: DateTime.parse(json['created_at']),
     );
   }
 
-  // Transformation Objet -> JSON (Pour les envois API)
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -40,6 +36,5 @@ class Enterprise {
     'email': email,
     'address': address,
     'logo_url': logoUrl,
-    'created_at': createdAt.toIso8601String(),
   };
 }

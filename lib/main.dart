@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:intl/date_symbol_data_local.dart'; // <--- 1. Import indispensable
 import 'config/router.dart';
 import 'firebase_options.dart';
 
 void main() async {
+  // Indispensable pour l'initialisation asynchrone (Firebase, Intl, etc.)
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 2. Initialisation des formats de date (Français) pour éviter l'erreur LocaleDataException
+  await initializeDateFormatting('fr_FR', null);
 
   // Initialisation de Firebase
   await Firebase.initializeApp(
@@ -31,9 +36,10 @@ class MyApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       title: 'StockFlow',
       theme: ThemeData(
-        useMaterial3: true, // Active le design moderne Material 3
-        colorSchemeSeed: const Color(0xFF18534F), // Utilise ta couleur primaire comme base
+        useMaterial3: true,
+        colorSchemeSeed: const Color(0xFF18534F),
         visualDensity: VisualDensity.adaptivePlatformDensity,
+        // Astuce : On peut forcer la police ici si besoin pour le look UX
       ),
       routerConfig: router,
     );

@@ -11,6 +11,7 @@ final supplierProvider = AsyncNotifierProvider<SupplierNotifier, List<Supplier>>
 class SupplierNotifier extends AsyncNotifier<List<Supplier>> {
   @override
   Future<List<Supplier>> build() async {
+    // Il est préférable d'utiliser le watch ici pour le service si celui-ci peut changer
     return ref.read(supplierServiceProvider).fetchSuppliers();
   }
 
@@ -25,7 +26,34 @@ class SupplierNotifier extends AsyncNotifier<List<Supplier>> {
   Future<bool> addSupplier(Map<String, dynamic> data) async {
     final success = await ref.read(supplierServiceProvider).createSupplier(data);
     if (success) {
-      await refresh();
+      await refresh(); // Recharge la liste pour avoir l'ID généré par le serveur
+    }
+    return success;
+  }
+
+  // --- MÉTHODE DE MODIFICATION CORRIGÉE ---
+  Future<bool> updateSupplier(int id, Map<String, dynamic> data) async {
+    final success = await ref.read(supplierServiceProvider).updateSupplier(id, data);
+
+    if (success && state.hasValue) {
+      // On met à jour l'état local sans recharger toute la liste (optimisation UI)
+      final currentSuppliers = state.value!;
+
+      state = AsyncData(currentSuppliers.map((supplier) {
+        if (supplier.id == id) {
+          // On garde les valeurs existantes si les nouvelles sont nulles (??)
+          // On préserve surtout le createdAt d'origine !
+          return Supplier(
+            id: id,
+            name: data['name'] ?? supplier.name,
+            phone: data['phone'] ?? supplier.phone,
+            email: data['email'] ?? supplier.email,
+            address: data['address'] ?? supplier.address,
+            createdAt: supplier.createdAt, // Correction : On garde la date initiale
+          );
+        }
+        return supplier;
+      }).toList());
     }
     return success;
   }
@@ -33,9 +61,9 @@ class SupplierNotifier extends AsyncNotifier<List<Supplier>> {
   // Action pour supprimer un fournisseur
   Future<bool> removeSupplier(int id) async {
     final success = await ref.read(supplierServiceProvider).deleteSupplier(id);
-    if (success) {
-      // Optionnel : Mise à jour locale immédiate pour plus de fluidité
-      state = AsyncData(state.value!..removeWhere((s) => s.id == id));
+    if (success && state.hasValue) {
+      // Filtrage immédiat pour la fluidité
+      state = AsyncData(state.value!.where((s) => s.id != id).toList());
     }
     return success;
   }

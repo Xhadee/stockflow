@@ -6,8 +6,9 @@ class OrderApi {
   final String baseUrl;
   OrderApi({required this.baseUrl});
 
+  /// Récupère la liste des commandes
   Future<List<Order>> getOrders() async {
-    final response = await http.get(Uri.parse('$baseUrl/get_orders.php'));
+    final response = await http.get(Uri.parse('$baseUrl/orders/order_list.php'));
 
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -18,25 +19,68 @@ class OrderApi {
     throw Exception('Erreur lors du chargement des commandes');
   }
 
+  /// Crée une nouvelle commande
   Future<Order> createOrder(Order order) async {
     final response = await http.post(
-      Uri.parse('$baseUrl/add_order.php'),
+      Uri.parse('$baseUrl/orders/order_create.php'),
       headers: {'Content-Type': 'application/json'},
-      body: json.encode({
-        'customer_id': order.customerId,
-        'total_amount': order.totalAmount,
-        'items': order.items.map((i) => {
-          'product_id': i.productId,
-          'quantity': i.quantity,
-          'unit_price': i.unitPrice,
-        }).toList(),
-      }),
+      body: json.encode(order.toJson()),
     );
 
     final data = json.decode(response.body);
-    if (response.statusCode == 200 && data['ok'] == true) {
-      return Order.fromJson(data['order']);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (data['ok'] == true && data['order'] != null) {
+        return Order.fromJson(data['order']);
+      }
+      throw Exception(data['message'] ?? 'Erreur lors de la création');
+    } else {
+      throw Exception(data['message'] ?? 'Erreur serveur (${response.statusCode})');
     }
-    throw Exception(data['message'] ?? 'Erreur lors de la création');
+  }
+
+  /// Met à jour le statut d'une commande (ex: de 'pending' à 'completed')
+  Future<bool> updateOrderStatus(int orderId, String newStatus) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/orders/order_update_status.php'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'order_id': orderId,
+          'status': newStatus,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['ok'] == true;
+      }
+      return false;
+    } catch (e) {
+      print("Erreur updateOrderStatus: $e");
+      return false;
+    }
+  }
+
+  /// Supprime une commande définitivement
+  Future<bool> deleteOrder(int orderId) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/orders/order_delete.php'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'order_id': orderId,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['ok'] == true;
+      }
+      return false;
+    } catch (e) {
+      print("Erreur deleteOrder: $e");
+      return false;
+    }
   }
 }

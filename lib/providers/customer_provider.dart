@@ -13,7 +13,7 @@ class CustomerNotifier extends AsyncNotifier<List<CustomerModel>> {
   @override
   Future<List<CustomerModel>> build() async {
     _api = CustomerApi(
-      baseUrl: 'http://192.168.56.1/stockflow',
+      baseUrl: 'http://10.0.2.2/stockflow',
     );
     return _api.getCustomers();
   }

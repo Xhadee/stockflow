@@ -28,6 +28,7 @@ class AuthController {
   final Ref ref;
   AuthController(this.ref);
 
+
   /// --- LOGIQUE D'INSCRIPTION ---
   Future<void> signUp({
     required String email,
@@ -39,8 +40,13 @@ class AuthController {
           .read(firebaseAuthProvider)
           .createUserWithEmailAndPassword(email: email, password: password);
 
-      // Mise à jour du profil avec le nom de l'utilisateur
+      // 1. Mise à jour du profil avec le nom de l'utilisateur
       await userCredential.user?.updateDisplayName(name);
+
+      // 2. AJOUTE CETTE LIGNE ICI ✅
+      // Elle force Firebase à rafraîchir les données locales de l'utilisateur
+      await userCredential.user?.reload();
+
     } on FirebaseAuthException catch (e) {
       throw _handleAuthError(e);
     }

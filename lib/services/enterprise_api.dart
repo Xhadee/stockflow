@@ -3,37 +3,55 @@ import 'package:http/http.dart' as http;
 import '../models/enterprise_model.dart';
 
 class EnterpriseService {
-  final String baseUrl = 'http://10.0.2.2/stockflow';
+  // Remplace par ton IP locale (10.0.2.2 pour l'émulateur Android)
+  static const String _baseUrl = 'http://10.0.2.2/stockflow';
 
-  Future<List<Enterprise>> fetchEnterprises() async {
+  /// --- RÉCUPÉRATION FILTRÉE ---
+  Future<List<EnterpriseModel>> fetchEnterprises(String userId) async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/get_enterprise.php'));
+      // ✅ On ajoute le paramètre user_id dans la requête GET
+      final response = await http.get(
+          Uri.parse('$_baseUrl/enterprise_list.php?user_id=$userId')
+      ).timeout(const Duration(seconds: 10)); // Ajout d'un timeout pour éviter le chargement infini
 
       if (response.statusCode == 200) {
-        final Map<String, dynamic> data = jsonDecode(response.body);
+        final data = json.decode(response.body);
         if (data['ok'] == true) {
-          final List list = data['enterprises'];
-          return list.map((json) => Enterprise.fromJson(json)).toList();
+          return (data['data'] as List)
+              .map((e) => EnterpriseModel.fromJson(e))
+              .toList();
         }
-        throw Exception(data['message'] ?? 'Erreur lors de la récupération');
-      } else {
-        throw Exception('Erreur serveur: ${response.statusCode}');
+        throw data['message'] ?? 'Erreur lors du chargement';
       }
+      throw 'Erreur serveur (${response.statusCode})';
     } catch (e) {
-      throw Exception('Impossible de contacter le serveur');
+      // On relance l'erreur pour que le provider puisse la capturer
+      rethrow;
     }
   }
 
-  Future<bool> updateEnterprise(Enterprise enterprise) async {
+  /// --- CRÉATION ---
+  Future<bool> createEnterprise(Map<String, String> fields, String? imagePath) async {
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/update_enterprise.php'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(enterprise.toJson()),
-      );
-      final data = jsonDecode(response.body);
-      return data['ok'] == true;
+      var request = http.MultipartRequest('POST', Uri.parse('$_baseUrl/enterprise_create.php'));
+
+      // Les fields contiennent déjà le user_id injecté par le provider
+      request.fields.addAll(fields);
+
+      if (imagePath != null) {
+        request.files.add(await http.MultipartFile.fromPath('logo', imagePath));
+      }
+
+      var streamedResponse = await request.send().timeout(const Duration(seconds: 15));
+      var response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return data['ok'] == true;
+      }
+      return false;
     } catch (e) {
+      print("Erreur création API: $e");
       return false;
     }
   }

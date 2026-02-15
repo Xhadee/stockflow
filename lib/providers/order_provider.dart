@@ -5,28 +5,60 @@ import '../services/order_api.dart';
 final orderProvider = AsyncNotifierProvider<OrderNotifier, List<Order>>(OrderNotifier.new);
 
 class OrderNotifier extends AsyncNotifier<List<Order>> {
-  // On initialise l'API directement ici au lieu de le faire dans build()
-  // Cela garantit qu'elle n'est créée qu'une seule fois à l'instanciation du Notifier.
-  final OrderApi _api = OrderApi(baseUrl: 'http://192.168.56.1/stockflow');
+  final OrderApi _api = OrderApi(baseUrl: 'http://10.0.2.2/stockflow');
 
   @override
   Future<List<Order>> build() async {
-    // build() se contente maintenant de retourner les données
     return _api.getOrders();
   }
 
   Future<void> refresh() async {
     state = const AsyncLoading();
-    // Utilisation de guard pour capturer proprement les erreurs
     state = await AsyncValue.guard(() => _api.getOrders());
   }
 
   Future<void> addOrder(Order order) async {
-    // On peut utiliser AsyncValue.guard ici aussi pour plus de sécurité
     state = await AsyncValue.guard(() async {
       final newOrder = await _api.createOrder(order);
-      // On ajoute la nouvelle commande au début de la liste actuelle
-      return [newOrder, ...?state.value];
+      final currentState = state.value ?? [];
+      return [newOrder, ...currentState];
+    });
+  }
+
+  /// Met à jour le statut d'une commande et rafraîchit l'UI localement
+  Future<void> updateStatus(int orderId, String newStatus) async {
+    state = await AsyncValue.guard(() async {
+      final success = await _api.updateOrderStatus(orderId, newStatus);
+
+      if (!success) throw Exception("Impossible de mettre à jour le statut sur le serveur");
+
+      return state.value?.map((order) {
+        if (order.id == orderId) {
+          // Utilise copyWith si tu l'as ajouté au modèle, sinon recrée l'objet comme ceci :
+          return Order(
+            id: order.id,
+            customerId: order.customerId,
+            customerName: order.customerName,
+            totalAmount: order.totalAmount,
+            status: newStatus,
+            createdAt: order.createdAt,
+            items: order.items,
+          );
+        }
+        return order;
+      }).toList() ?? [];
+    });
+  }
+
+  /// --- NOUVELLE MÉTHODE : SUPPRESSION ---
+  Future<void> deleteOrder(int orderId) async {
+    state = await AsyncValue.guard(() async {
+      final success = await _api.deleteOrder(orderId);
+
+      if (!success) throw Exception("Impossible de supprimer la commande sur le serveur");
+
+      // On retourne la liste actuelle en filtrant (enlevant) la commande supprimée
+      return state.value?.where((order) => order.id != orderId).toList() ?? [];
     });
   }
 }
